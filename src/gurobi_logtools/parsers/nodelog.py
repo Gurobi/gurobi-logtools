@@ -42,6 +42,10 @@ class NodeLogParser(Parser):
         re.compile(
             rf"(?P<NewSolution>\*)\s*(?P<CurrentNode>\d+)\s+(?P<RemainingNodes>\d+)\s+(?P<Depth>\d+)\s+(?P<Incumbent>({float_pattern}|-))\s+(?P<BestBd>{float_pattern})\s+(?P<Gap>{float_pattern}%)\s+(?P<ItPerNode>({float_pattern}|-))\s+(?P<Time>\d+)s",
         ),
+        # tree_search_submip_activity_line_regex
+        re.compile(
+            rf"\s\s*(?P<CurrentNode>\d+)\s+(?P<RemainingNodes>\d+)\s+(?P<Incumbent>({float_pattern}|-))\s+(?P<BestBd>{float_pattern})\s+(?P<Gap>(-|{float_pattern}%))\s+(?P<ItPerNode>({float_pattern}|-))\s+(?P<Time>\d+)s",
+        ),
     ]
     cut_report_start = re.compile(r"Cutting planes:")
     cut_report_line = re.compile(r"  (?P<Name>[\w\- ]+): (?P<Count>\d+)")
