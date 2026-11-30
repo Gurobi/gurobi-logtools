@@ -5,8 +5,9 @@
 
 ### Changed
 ### Removed
-- Dropped support for Python 3.9
+- Dropped support for Python 3.9 and 3.10
 ### Added
+- Added support for Python 3.14 and 3.15
 - Added parsing for new sub-mip log lines in v14 (#GH144)
 - Added parsing for warnings fron log (#GH132)
 - Added parsing for quality stats that may appear at end of multiobjective log (#GH126)
@@ -19,7 +20,6 @@
 - Added parsing for parameters under "Non-default parameters" section in logs (#GH92)
 - Added parsing for PDHG (#GH60)
 - Added detailed parsing for crossover steps (#GH106)
-- Added support for Python 3.14
 - Added parsing for solution quality statistics (#GH112)
 
 ## 4.0.1 - 2025-08-14
