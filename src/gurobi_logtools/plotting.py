@@ -440,7 +440,9 @@ def _make_plot_function(df: pd.DataFrame, **kwargs):
 
         if color_categorical:
             # convert color column to a categorical type
-            data.loc[:, color] = pd.Categorical(
+            # Assign a new column rather than using .loc[:, color], which writes into
+            # the existing column and keeps its dtype instead of making it categorical.
+            data[color] = pd.Categorical(
                 data[color],
                 categories=sorted(data[color].unique().tolist()),
                 ordered=True,
