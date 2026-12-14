@@ -1,22 +1,28 @@
 # CHANGELOG
+
 ## Unreleased
 ### Fixed
-- PresolvedNumConVars, PresolvedNumIntVars and PresolvedNumBinVars data is populated from presolved model stats (#GH89)
-
 ### Changed
+### Removed
+### Added
+
+
+## 4.1.0 - 2026-12-14
+### Fixed
+- PresolvedNumConVars, PresolvedNumIntVars and PresolvedNumBinVars data is populated from presolved model stats (#GH89)
+- Bugfix for parsing multiple multi-objective logs in one file (#GH147)
+- Bugfix for NODE_LIMIT column appearing in summary dataframe (#GH122)
 ### Removed
 - Dropped support for Python 3.9
 ### Added
-- Bugfix for parsing multiple multi-objective logs in one file (#GH147)
 - Added parsing for new sub-mip log lines in v14 (#GH144)
 - Added parsing for warnings fron log (#GH132)
 - Added parsing for quality stats that may appear at end of multiobjective log (#GH126)
 - Added support for parsing nonlinear barrier logging (#GH101)
 - Added recognition for SUBOPTIMAL, LOCALLY_OPTIMAL and LOCALLY_INFEASIBLE statuses (#GH124)
-- Bugfix for NODE_LIMIT column appearing in summary dataframe (#GH122)
 - Added support for parsing finer details in multi-objective logs (#GH36)
 - Added the `warnings_action` parameter to `gurobi_logtools.parse` (#GH88)
-- NumConVars, NumIntVars and NumBinVars are added to capture variable types in original model (#GH89)
+- Added NumConVars, NumIntVars and NumBinVars to capture variable types in original model (#GH89)
 - Added parsing for parameters under "Non-default parameters" section in logs (#GH92)
 - Added parsing for PDHG (#GH60)
 - Added detailed parsing for crossover steps (#GH106)
