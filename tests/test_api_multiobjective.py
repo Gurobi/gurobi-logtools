@@ -256,3 +256,23 @@ def test_1203_mobj2_multiobjsummary_row2(_1203_mobj2_multiobjsummary):
     pd.testing.assert_series_equal(
         values.sort_index(), expected.sort_index(), check_names=False
     )
+
+
+def test_multiple_multiobj_logs_in_one_file(tmp_path):
+    # A multiobjective log followed by another log in the same file must be
+    # split into separate logs (previously the header of the second log was
+    # consumed by the multiobjective parser of the first).
+    logpaths = [
+        "tests/assets/multiobjective/1201-mobj1.log",
+        "tests/assets/multiobjective/1203-mobj2.log",
+    ]
+    combined = tmp_path / "combined.log"
+    combined.write_text("\n".join(open(p).read() for p in logpaths))
+
+    result = glt.parse(str(combined), warnings_action="ignore")
+    summary = result.summary()
+    assert list(summary["LogNumber"]) == [1, 2]
+    assert list(summary["NumObjPasses"]) == [3, 2]
+
+    multiobj_summary = result.multiobj_summary()
+    assert multiobj_summary.groupby("LogNumber").size().to_dict() == {1: 3, 2: 2}
