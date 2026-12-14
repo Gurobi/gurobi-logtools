@@ -7,6 +7,7 @@
 ### Removed
 - Dropped support for Python 3.9
 ### Added
+- Bugfix for parsing multiple multi-objective logs in one file (#GH147)
 - Added parsing for new sub-mip log lines in v14 (#GH144)
 - Added parsing for warnings fron log (#GH132)
 - Added parsing for quality stats that may appear at end of multiobjective log (#GH126)
