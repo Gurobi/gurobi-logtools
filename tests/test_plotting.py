@@ -30,3 +30,19 @@ def test_reset_custom_palette():
     glt.reset_custom_palettes()
     retrieved = glt.colors._get_palette("Custom", "test")
     assert retrieved == px.colors.qualitative.Plotly
+
+
+def test_plot_color_categorical(k16x240_results):
+    # Seed is numeric, so it would map to a continuous colour scale (a single trace)
+    # unless it is converted to a categorical, giving one trace per seed.
+    summary = k16x240_results.summary()
+    glt.plot(
+        summary,
+        type="scatter",
+        x="Runtime",
+        y="Runtime",
+        color="Seed",
+        color_categorical=True,
+    )
+    fig = glt.get_plotly_fig()
+    assert len(fig.data) == summary["Seed"].nunique() > 1
