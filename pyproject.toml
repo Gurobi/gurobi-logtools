@@ -22,6 +22,7 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
 ]
 urls = { Homepage = "https://github.com/Gurobi/gurobi-logtools" }
 
@@ -32,8 +33,9 @@ dependencies = [
     "numpy",
     "numpy",
     "numpy>=2.3.2; python_version >= '3.14'",
-    "pandas<3",
+    "pandas<4",
     "pandas>=2.3.3; python_version >= '3.14'",
+    "pandas>=3; python_version >= '3.15'",
     "plotly",
     "xlsxwriter",
     "nbformat>=4.2.0",
@@ -54,6 +56,13 @@ dev = [
     "types-openpyxl",
     "types-python-dateutil",
 ]
+# Used by tox and CI to test against each supported pandas major version.
+# pandas 2 has no wheels for Python 3.15, and pandas 3 requires Python 3.11+.
+pandas2 = ["pandas>=2,<3; python_version < '3.15'"]
+pandas3 = ["pandas>=3,<4; python_version >= '3.11'"]
+
+[tool.uv]
+conflicts = [[{ group = "pandas2" }, { group = "pandas3" }]]
 
 [tool.hatch.version]            # reads __version__ from the package
 path = "src/gurobi_logtools/__init__.py"
