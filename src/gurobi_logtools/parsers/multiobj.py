@@ -82,8 +82,12 @@ class MultiObjParser(Parser):
         self.quality_parser = QualityParser()
 
     def parse(self, line: str) -> ParseResult:
-        # if self._terminated:
-        # return ParseResult(matched=False)
+        if self._terminated:
+            # After termination, only the overall solution quality statistics
+            # belong to this parser. Lines must not be forwarded to the ObjN
+            # parsers, since their header parsers would otherwise swallow the
+            # header of a subsequent log in the same file.
+            return self.quality_parser.parse(line)
 
         if not self._started:
             for pattern in self.start_patterns:
