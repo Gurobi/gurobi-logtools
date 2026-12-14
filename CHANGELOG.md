@@ -2,9 +2,12 @@
 
 ## Unreleased
 ### Fixed
+- Bugfix for the categorical color option in `gurobi_logtools.plot` having no effect on most columns
 ### Changed
 ### Removed
 ### Added
+- Added support for pandas 3 (pandas 2 remains supported)
+- Added support for Python 3.15
 
 
 ## 4.1.0 - 2026-12-14
