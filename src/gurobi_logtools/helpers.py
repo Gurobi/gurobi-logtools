@@ -1,6 +1,7 @@
 import re
 from functools import partial
 from pathlib import Path
+import pandas as pd
 
 from gurobi_logtools.parameters import load_defaults, load_descriptions
 
@@ -73,7 +74,7 @@ def strip_model_and_seed(row):
         data/912-Cuts0-glass4-0.log -> 912-Cuts0
         data/some-log.log -> some-log
     """
-    if row["Model"] is None:
+    if pd.isna(row["Model"]):
         return None
     log_stem = Path(row["LogFilePath"]).stem
     run, mid, _ = log_stem.partition(row["Model"])

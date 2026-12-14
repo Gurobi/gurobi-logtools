@@ -90,7 +90,7 @@ class ParsedData:
             common = common.assign(
                 ModelFile=lambda df: df["ModelFilePath"].apply(
                     lambda p: None
-                    if p is None
+                    if pd.isna(p)
                     else Path(p).parts[-1].partition(".")[0],
                 ),
                 Model=lambda df: df["ModelFile"],
