@@ -6,6 +6,9 @@ import pandas as pd
 from gurobi_logtools.parameters import load_defaults, load_descriptions
 
 re_parameter_column = re.compile(r"(.*) \(Parameter\)")
+re_model_extension = re.compile(
+    r"(\.(mps|rew|lp|rlp|ilp|dua|dlp|opb))?(\.(gz|bz2|zip|7z|xz))?$", re.IGNORECASE
+)
 
 
 def fill_for_version(group, parameter_columns):
@@ -64,19 +67,30 @@ def add_categorical_descriptions(summary):
     return summary
 
 
+def strip_model_extension(model_name):
+    """Return the model name without model file and compression extensions.
+
+    Other text after a dot is kept, as model names can be free text.
+
+    i.e. glass4.mps.bz2 -> glass4
+         plan v1.2 -> plan v1.2
+    """
+    return re_model_extension.sub("", str(model_name)) or str(model_name)
+
+
 def strip_model_and_seed(row):
     """Return the Log name.
 
     If the log path contains the model name, return everything to the left.
-    Otherwise, just return the log stem.
+    Otherwise, or if the model is not known, just return the log stem.
 
     i.e. with Model = 'glass4'
         data/912-Cuts0-glass4-0.log -> 912-Cuts0
         data/some-log.log -> some-log
     """
-    if pd.isna(row["Model"]):
-        return None
     log_stem = Path(row["LogFilePath"]).stem
+    if pd.isna(row["Model"]):
+        return log_stem
     run, mid, _ = log_stem.partition(row["Model"])
     if mid and run:
         return run.rstrip("-")
