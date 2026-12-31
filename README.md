@@ -52,6 +52,8 @@ Additionally, there is a [Gurobi TechTalk demonstrating how to use it (YouTube)]
     summary = results.summary()
     nodelog_progress = results.progress("nodelog")
     ```
+    You can pass file names, directories, glob patterns, or a list of these, as strings or `pathlib.Path` objects. A directory gives the `.log` files directly inside it, so `glt.parse("experiments")` is the same as `glt.parse("experiments/*.log")`. To include subdirectories, use `glt.parse("experiments/**/*.log")`.
+
     Depending on your requirements, you may need to filter or modify the resulting DataFrames.
 
 2. Draw interactive charts, preferably in a [Jupyter Notebook](https://jupyter.org/):

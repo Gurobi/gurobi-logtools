@@ -13,10 +13,9 @@ OR, use
 
 import functools
 import glob
-import itertools
 import os
 from pathlib import Path
-from typing import List, Tuple, Union
+from typing import Iterable, List, Tuple, Union
 
 import pandas as pd
 
@@ -27,6 +26,24 @@ from gurobi_logtools.helpers import (
 )
 from gurobi_logtools.parsers.single_log import SingleLogParser
 from gurobi_logtools.parsers.warnings import Warnings, WarningAction
+
+PathOrPattern = Union[str, "os.PathLike[str]"]
+
+
+def _find_logfiles(pattern: str) -> List[str]:
+    """Return the log files for a file name, a directory, or a glob pattern.
+
+    A directory gives the .log files directly inside it. Subdirectories are not
+    searched, and directories matched by a pattern are skipped.
+    """
+    if os.path.isdir(pattern):
+        paths = glob.glob(os.path.join(glob.escape(pattern), "*.log"))
+    elif os.path.exists(pattern):
+        # An existing file is not a pattern, even if it contains special characters.
+        paths = [pattern]
+    else:
+        paths = glob.glob(pattern, recursive=True)
+    return [path for path in paths if not os.path.isdir(path)]
 
 
 class ParsedData:
@@ -183,24 +200,33 @@ class ParsedData:
 
     @classmethod
     def parse(
-        cls, patterns: Union[str, List[str]], write_to_dir=None, warnings_action="warn"
+        cls,
+        patterns: Union[PathOrPattern, Iterable[PathOrPattern]],
+        write_to_dir=None,
+        warnings_action="warn",
     ) -> "ParsedData":
         if write_to_dir:
             os.makedirs(write_to_dir, exist_ok=True)
         result = cls(write_to_dir=write_to_dir)
-        if type(patterns) is str:
+        if isinstance(patterns, (str, os.PathLike)):
             patterns = [patterns]
+        str_patterns = [os.fspath(pattern) for pattern in patterns]
         logfiles = sorted(
-            set(itertools.chain(*(glob.glob(pattern) for pattern in patterns))),
+            {logfile for pattern in str_patterns for logfile in _find_logfiles(pattern)}
         )
         if not logfiles:
-            raise FileNotFoundError(f"No logfiles found in patterns: {patterns}")
+            raise FileNotFoundError(f"No logfiles found in patterns: {str_patterns}")
         for logfile in logfiles:
             result.parse_single_file(logfile, warnings_action)
         return result
 
     @classmethod
-    def get_dataframe(cls, logfiles: List[str], timelines=False, prettyparams=False):
+    def get_dataframe(
+        cls,
+        logfiles: Union[PathOrPattern, Iterable[PathOrPattern]],
+        timelines=False,
+        prettyparams=False,
+    ):
         result = cls.parse(logfiles)
         summary = result.summary(prettyparams=prettyparams)
 
@@ -216,13 +242,17 @@ class ParsedData:
 
 
 def parse(
-    patterns: Union[str, List[str]], write_to_dir=None, warnings_action="warn"
+    patterns: Union[PathOrPattern, Iterable[PathOrPattern]],
+    write_to_dir=None,
+    warnings_action="warn",
 ) -> ParsedData:
     """Main entry point function.
 
     Args:
-        patterns (str): a single glob pattern, or list of patterns, matching
-        log files.
+        patterns (str or path-like): the log files to parse, given as a file, a
+            directory, a glob pattern, or a list of these. A directory gives the
+            .log files directly inside it, not those in subdirectories. In a pattern,
+            ** matches any number of nested directories.
 
         warnings_action : {"ignore", "warn", "raise"}
             Determines the action to take if certain warnings are found in the log.  The "warn" and "raise""
@@ -231,14 +261,19 @@ def parse(
     return ParsedData.parse(patterns, write_to_dir, warnings_action)
 
 
-def get_dataframe(logfiles: List[str], timelines=False, prettyparams=False):
+def get_dataframe(
+    logfiles: Union[PathOrPattern, Iterable[PathOrPattern]],
+    timelines=False,
+    prettyparams=False,
+):
     """Compatibility function for the legacy API.
 
     If one log file contains more than one run, all runs are parsed, each reported
     as a separate row in the summary and timelines dataframes.
 
     Args:
-        logfiles (str): A list of glob patterns of log files to be parsed.
+        logfiles (str or path-like): The log files to be parsed, given in any form
+            accepted by `parse`.
         timelines (bool, optional): Return the norel, the relaxation, and the
             search tree progress if set to True. Defaults to False.
         prettyparams (bool, optional): Replace some parameter values with
