@@ -49,3 +49,19 @@ def test_timelines_flag(monkeypatch, tmp_path, flag):
     expected = {name: len(result.progress(name)) + 1 for name in sections}
     assert all(rows > 1 for rows in expected.values())
     assert read_workbook(outfile) == {"Summary": 2, **expected}
+
+
+@pytest.mark.filterwarnings("ignore:.*no Gurobi log found")
+def test_no_gurobi_logs(monkeypatch, tmp_path, capsys):
+    logfile = tmp_path / "unrelated.log"
+    logfile.write_text("INFO starting service\n")
+    outfile = tmp_path / "out.xlsx"
+    run_cli(monkeypatch, "--timelines", outfile, logfile)
+    assert "extracted 0 log(s)" in capsys.readouterr().out
+    assert list(read_workbook(outfile)) == [
+        "Summary",
+        "norel",
+        "rootlp",
+        "nodelog",
+        "pretreesols",
+    ]

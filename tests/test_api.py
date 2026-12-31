@@ -2,6 +2,7 @@ import glob
 import os
 import shutil
 import tempfile
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -549,3 +550,63 @@ def test_model_file_log_not_numbered():
     summary = glt.parse("tests/assets/combined/glass4-logs1.log").summary()
     assert summary["Log"].eq("glass4-logs1").all()
     assert summary["Model"].eq("glass4").all()
+
+
+@pytest.fixture(params=["INFO starting service\nINFO done\n", ""])
+def unrelated_log(tmp_path, request):
+    """A .log file with no Gurobi log in it."""
+    path = tmp_path / "unrelated.log"
+    path.write_text(request.param)
+    return path
+
+
+def test_unrelated_log_skipped(unrelated_log):
+    logfile = "tests/assets/mip.log"
+    with pytest.warns(RuntimeWarning, match="no Gurobi log found") as record:
+        result = glt.parse([unrelated_log, logfile])
+    assert [str(w.message) for w in record] == [
+        f"{unrelated_log}: no Gurobi log found, file skipped"
+    ]
+    assert_frame_equal(result.summary(), glt.parse(logfile).summary())
+
+
+def test_unrelated_log_ignore(unrelated_log):
+    """The file is still skipped when warnings are ignored."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        result = glt.parse(
+            [unrelated_log, "tests/assets/mip.log"], warnings_action="ignore"
+        )
+    assert result.summary()["LogFilePath"].tolist() == ["tests/assets/mip.log"]
+
+
+def test_unrelated_log_raise(unrelated_log):
+    with pytest.raises(RuntimeError, match="no Gurobi log found") as excinfo:
+        glt.parse(unrelated_log, warnings_action="raise")
+    assert str(unrelated_log) in str(excinfo.value)
+
+
+def test_only_unrelated_logs(unrelated_log):
+    """Nothing to parse gives empty results, not an error."""
+    with pytest.warns(RuntimeWarning, match="no Gurobi log found"):
+        result = glt.parse(unrelated_log)
+    assert result.summary().empty
+    assert result.summary(prettyparams=True).empty
+    assert result.progress("nodelog").empty
+    assert result.common_log_data().empty
+    assert result.multiobj_summary().empty
+
+
+def test_unrelated_log_not_rewritten(unrelated_log, tmp_path):
+    outdir = tmp_path / "rewritten"
+    glt.parse(unrelated_log, write_to_dir=outdir, warnings_action="ignore")
+    assert list(outdir.iterdir()) == []
+
+
+def test_text_before_header_not_skipped(tmp_path):
+    """Output from a script before the solve does not hide the Gurobi log."""
+    log = tmp_path / "script.log"
+    log.write_text("INFO building\n" + Path("tests/assets/mip.log").read_text())
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert len(glt.parse(log).summary()) == 1

@@ -122,6 +122,9 @@ class ParsedData:
 
     def summary(self, prettyparams=False):
         """Construct and return a summary dataframe for all parsed logs."""
+        if not self.parsers:
+            return pd.DataFrame()
+
         # summary = pd.DataFrame(
         #     [
         #         dict(parser.get_summary(), LogFilePath=logfile, LogNumber=lognumber)
@@ -167,6 +170,8 @@ class ParsedData:
     def parse_single_file(self, logfile: str, warnings_action: str) -> None:
         """Parse a single file. The log file may contain multiple run logs.
 
+        A file with no Gurobi log in it is skipped, unless warnings_action is "raise".
+
         Parameters
         ----------
         logfile : str
@@ -197,6 +202,10 @@ class ParsedData:
                         lognumber += 1
                         parser = subsequent
                         subsequent = new_parser()
+
+        if not parser.started:
+            warnings.handle_no_log()
+            return
 
         parser.close()
         self.parsers.append((logfile, lognumber, parser))
@@ -257,7 +266,8 @@ def parse(
         patterns (str or path-like): the log files to parse, given as a file, a
             directory, a glob pattern, or a list of these. A directory gives the
             .log files directly inside it, not those in subdirectories. In a pattern,
-            ** matches any number of nested directories.
+            ** matches any number of nested directories. Files with no Gurobi log
+            in them are skipped with a warning.
 
         warnings_action : {"ignore", "warn", "raise"}
             Determines the action to take if certain warnings are found in the log.  The "warn" and "raise""
