@@ -14,6 +14,7 @@ OR, use
 import functools
 import glob
 import os
+from collections import Counter
 from pathlib import Path
 from typing import Iterable, List, Tuple, Union
 
@@ -23,6 +24,7 @@ from gurobi_logtools.helpers import (
     add_categorical_descriptions,
     fill_default_parameters_nosuffix,
     strip_model_and_seed,
+    strip_model_extension,
 )
 from gurobi_logtools.parsers.single_log import SingleLogParser
 from gurobi_logtools.parsers.warnings import Warnings, WarningAction
@@ -86,34 +88,37 @@ class ParsedData:
     def common_log_data(self):
         """Extract common data to be joined to progress and summary dataframes.
 
+        Model and Log come from the model file path if the log has one. Otherwise,
+        Model comes from the model name, and Log is numbered if the log file has
+        several runs.
+
         This could be cached in future and invalidated by .parse().
         """
-        common = pd.DataFrame(
-            [
-                {
-                    "LogFilePath": logfile,
-                    "LogNumber": lognumber,
-                    "ModelFilePath": parser.header_parser.get_summary().get(
-                        "ModelFilePath",
-                    ),
-                    "Seed": parser.header_parser.get_parameters().get("Seed", 0),
-                    "Version": parser.header_parser.get_summary().get("Version"),
-                }
-                for logfile, lognumber, parser in self.parsers
-            ],
-        )
-        common = common.dropna(axis="columns", how="all")
-        if "ModelFilePath" in common:
-            common = common.assign(
-                ModelFile=lambda df: df["ModelFilePath"].apply(
-                    lambda p: None
-                    if pd.isna(p)
-                    else Path(p).parts[-1].partition(".")[0],
-                ),
-                Model=lambda df: df["ModelFile"],
-                Log=lambda df: df.apply(strip_model_and_seed, axis=1),
-            )
-        return common
+        num_runs = Counter(logfile for logfile, _, _ in self.parsers)
+        rows = []
+        for logfile, lognumber, parser in self.parsers:
+            header = parser.header_parser.get_summary()
+            model_path = header.get("ModelFilePath")
+            model_name = header.get("ModelName")
+            row = {
+                "LogFilePath": logfile,
+                "LogNumber": lognumber,
+                "ModelFilePath": model_path,
+                "Seed": parser.header_parser.get_parameters().get("Seed", 0),
+                "Version": header.get("Version"),
+                "ModelFile": None,
+                "Model": None,
+            }
+            if model_path is not None:
+                row["ModelFile"] = Path(model_path).parts[-1].partition(".")[0]
+                row["Model"] = row["ModelFile"]
+            elif model_name not in (None, ""):
+                row["Model"] = strip_model_extension(model_name)
+            row["Log"] = strip_model_and_seed(row)
+            if model_path is None and num_runs[logfile] > 1:
+                row["Log"] += f"-{lognumber}"
+            rows.append(row)
+        return pd.DataFrame(rows).dropna(axis="columns", how="all")
 
     def summary(self, prettyparams=False):
         """Construct and return a summary dataframe for all parsed logs."""

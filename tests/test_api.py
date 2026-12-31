@@ -457,3 +457,95 @@ def test_unknown_parameter_warning():
     logpath = ("tests/assets/gurobipy/empty.log",)
     with pytest.raises(RuntimeError):
         glt.parse(logpath, warnings_action="raise")
+
+
+# A log with no "Read MPS format model from file" line, as written for models built
+# in gurobipy, Compute Server jobs and tuning workers.
+NO_MODEL_FILE_LOG = """\
+Gurobi Optimizer version 12.0.1 build v12.0.1rc0 (mac64[arm] - Darwin 24.5.0 24F74)
+{name_line}
+Optimize a model with 0 rows, 0 columns and 0 nonzeros
+Presolve time: 0.00s
+Presolve: All rows and columns removed
+Iteration    Objective       Primal Inf.    Dual Inf.      Time
+       0    0.0000000e+00   0.000000e+00   0.000000e+00      0s
+
+Solved in 0 iterations and 0.00 seconds (0.00 work units)
+Optimal objective  0.000000000e+00
+"""
+
+
+def _write_log(path, *model_names):
+    """Write a log with one run per model name. None gives a run with no name."""
+    path.write_text(
+        "".join(
+            NO_MODEL_FILE_LOG.format(name_line=f"Solving model {name}" if name else "")
+            for name in model_names
+        )
+    )
+    return path
+
+
+@pytest.mark.parametrize(
+    "model_name, expected",
+    [
+        ("glass4", "glass4"),
+        ("glass4.mps", "glass4"),
+        ("glass4.mps.bz2", "glass4"),
+        ("glass4.LP.gz", "glass4"),
+        ("plan v1.2", "plan v1.2"),  # not a file extension
+        ("2024", "2024"),  # parsed as an integer
+        (".mps", ".mps"),  # nothing left without the extension
+    ],
+)
+def test_model_from_model_name(tmp_path, model_name, expected):
+    log = _write_log(tmp_path / "some-log.log", model_name)
+    summary = glt.parse(log).summary()
+    assert summary["Model"].tolist() == [expected]
+    assert summary["Log"].tolist() == ["some-log"]
+    # There was no model file, so these are not made up.
+    assert "ModelFile" not in summary
+    assert "ModelFilePath" not in summary
+
+
+def test_log_from_model_name_strips_model_and_seed(tmp_path):
+    log = _write_log(tmp_path / "912-Cuts0-glass4-0.log", "glass4.mps")
+    assert glt.parse(log).summary()["Log"].tolist() == ["912-Cuts0"]
+
+
+def test_log_without_model_name(tmp_path):
+    log = _write_log(tmp_path / "some-log.log", None)
+    summary = glt.parse(log).summary()
+    assert summary["Log"].tolist() == ["some-log"]
+    assert "Model" not in summary
+
+
+def test_log_numbered_without_model_file(tmp_path):
+    log = _write_log(tmp_path / "tune.log", "glass4", "glass4", None)
+    summary = glt.parse(log).summary()
+    assert summary["LogNumber"].tolist() == [1, 2, 3]
+    assert summary["Log"].tolist() == ["tune-1", "tune-2", "tune-3"]
+    assert summary["Model"].tolist()[:2] == ["glass4", "glass4"]
+    assert pd.isna(summary["Model"].iloc[2])
+
+
+def test_log_filled_when_only_some_have_model_file():
+    paths = ["tests/assets/mip.log", "tests/assets/gurobipy/read.log"]
+    summary = glt.parse(paths, warnings_action="ignore").summary()
+    summary = summary.set_index("LogFilePath")
+    assert summary["Log"][paths].tolist() == ["mip", "read"]
+    assert summary["Model"][paths[0]] == "momentum3"
+    assert pd.isna(summary["Model"][paths[1]])
+
+
+def test_progress_has_log_without_model_file():
+    path = "tests/assets/multiobjective/1201-mobj1.log"
+    progress = glt.parse(path).progress("nodelog")
+    assert progress["Log"].eq("1201-mobj1").all()
+
+
+def test_model_file_log_not_numbered():
+    """Runs that name their model file keep the same label, whatever their number."""
+    summary = glt.parse("tests/assets/combined/glass4-logs1.log").summary()
+    assert summary["Log"].eq("glass4-logs1").all()
+    assert summary["Model"].eq("glass4").all()
