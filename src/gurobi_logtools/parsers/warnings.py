@@ -33,6 +33,14 @@ class Warnings:
         elif self.action == WarningAction.RAISE:
             raise RuntimeError(f"{self.logfile}:\n    {line}")
 
+    def handle_no_log(self) -> None:
+        """Handle a file in which no Gurobi log was found."""
+        message = f"{self.logfile}: no Gurobi log found"
+        if self.action == WarningAction.WARN:
+            warnings.warn(f"{message}, file skipped", RuntimeWarning)
+        elif self.action == WarningAction.RAISE:
+            raise RuntimeError(message)
+
     def check(self, line: str) -> None:
         for pattern in self.warning_patterns:
             match = pattern.match(line)

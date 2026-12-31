@@ -8,6 +8,7 @@
 ### Changed
 - The command line tool now only writes the timeline sheets (`norel`, `rootlp`, `nodelog`, `pretreesols`) when `--timelines` is given. Previously the first three were always written.
 - In glob patterns passed to `gurobi_logtools.parse`, `**` now matches any number of nested directories. Previously it only matched one level. (#GH152)
+- Files with no Gurobi log in them are now skipped with a warning. Previously they added an empty row to the summary, or made `summary()` fail if there were no other files.
 ### Removed
 ### Added
 - `gurobi_logtools.parse` and the command line tool now accept directories, and read the `.log` files directly inside them (#GH152)
