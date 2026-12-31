@@ -25,7 +25,8 @@ def cli(glt_parse, argparse_kwargs):
         "--timelines",
         "--progress",
         action="store_true",
-        help="also store timelines (root LP, node log, and NoRel log) in separate sheets",
+        help="also store timelines (NoRel log, root LP, node log, and pre-tree solutions) "
+        "in separate sheets",
     )
     parser.add_argument("--write-to-dir", help="rewrite logs to the given directory")
     args = parser.parse_args()
@@ -35,7 +36,8 @@ def cli(glt_parse, argparse_kwargs):
 
     with pd.ExcelWriter(args.outfile) as writer:
         summary.to_excel(writer, sheet_name="Summary")
-        for tl in ["norel", "rootlp", "nodelog"]:
-            result.progress(tl).to_excel(writer, sheet_name=tl)
+        if args.timelines:
+            for tl in ["norel", "rootlp", "nodelog", "pretreesols"]:
+                result.progress(tl).to_excel(writer, sheet_name=tl)
 
     print(f"extracted {len(summary)} log(s) to {args.outfile}")

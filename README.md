@@ -92,6 +92,12 @@ Convert your log files to Excel worksheets right on the command line:
 python -m gurobi_logtools myrun.xlsx data/*.log
 ```
 
+This writes a single `Summary` sheet. Add `--timelines` to also write the progress data (NoRel log, root LP, node log, and pre-tree solutions) to separate sheets:
+
+```
+python -m gurobi_logtools --timelines myrun.xlsx data/*.log
+```
+
 List all available options and how to use the command-line tool:
 
 ```
