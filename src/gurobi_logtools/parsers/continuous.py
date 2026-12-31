@@ -63,6 +63,7 @@ class ContinuousParser(Parser):
         self._summary: Dict[str, Any] = {}
 
         self._current_pattern: Union[str, None] = None
+        self._next_phase_started = False
 
         self._pretree_solution_parser = pretree_solution_parser
 
@@ -129,17 +130,17 @@ class ContinuousParser(Parser):
             if ContinuousParser.barrier_interruption_pattern.match(
                 line
             ) or self._simplex_parser.parse(line):
-                self._current_pattern = "simplex"
+                self._start_next_phase("simplex")
                 return ParseResult({"Init": "simplex"})
             if self._crossover_parser.parse(line):
-                self._current_pattern = "crossover"
+                self._start_next_phase("crossover")
 
         if self._current_pattern == "nlbarrier":
             parse_result = self._nonlinear_barrier_parser.parse(line)
             if parse_result:
                 return parse_result
             if self._crossover_parser.parse(line):
-                self._current_pattern = "crossover"
+                self._start_next_phase("crossover")
 
         if self._current_pattern == "pdhg":
             parse_result = self._pdhg_parser.parse(line)
@@ -148,7 +149,7 @@ class ContinuousParser(Parser):
             if parse_result:
                 return parse_result
             if self._crossover_parser.parse(line):
-                self._current_pattern = "crossover"
+                self._start_next_phase("crossover")
 
         if self._current_pattern == "crossover":
             parse_result = self._crossover_parser.parse(line)
@@ -169,6 +170,16 @@ class ContinuousParser(Parser):
 
         return ParseResult(matched=False)
 
+    def _start_next_phase(self, pattern: str) -> None:
+        """Switch from barrier or PDHG to crossover or simplex.
+
+        The barrier or PDHG status is then no longer final. The status is printed
+        again at the end of the solve.
+        """
+        self._current_pattern = pattern
+        self._next_phase_started = True
+        self._summary.pop("Status", None)
+
     def get_summary(self) -> Dict:
         """Return the current parsed summary."""
         self._summary.update(self._ordering_parser.get_summary())
@@ -177,6 +188,13 @@ class ContinuousParser(Parser):
         self._summary.update(self._pdhg_parser.get_summary())
         self._summary.update(self._crossover_parser.get_summary())
         self._summary.update(self._simplex_parser.get_summary())
+        if (
+            self._next_phase_started
+            and "Runtime" not in self._simplex_parser.get_summary()
+        ):
+            # The log stops before the end of the solve, so the only runtime
+            # available is the one of barrier or PDHG.
+            self._summary.pop("Runtime", None)
         return self._summary
 
     def get_progress(self) -> list:
