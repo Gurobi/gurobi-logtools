@@ -12,9 +12,7 @@ re_model_extension = re.compile(
 
 
 def fill_for_version(group, parameter_columns):
-    parameter_defaults = load_defaults(
-        version=group["Version"].iloc[0].replace(".", ""),
-    )
+    parameter_defaults = load_defaults(group["Version"].iloc[0])
     for column in parameter_columns:
         match = re_parameter_column.match(column)
         if match:
@@ -38,9 +36,7 @@ def fill_default_parameters(summary):
 
 
 def fill_for_version_nosuffix(group):
-    parameter_defaults = load_defaults(
-        version=group["Version"].iloc[0].replace(".", ""),
-    )
+    parameter_defaults = load_defaults(group["Version"].iloc[0])
     for parameter in group.columns:
         default = parameter_defaults.get(parameter)
         if default is not None:
