@@ -276,3 +276,65 @@ def test_multiple_multiobj_logs_in_one_file(tmp_path):
 
     multiobj_summary = result.multiobj_summary()
     assert multiobj_summary.groupby("LogNumber").size().to_dict() == {1: 3, 2: 2}
+
+
+@pytest.fixture(scope="module")
+def multiobj_result():
+    return glt.parse("tests/assets/multiobjective/*.log", warnings_action="ignore")
+
+
+def test_add_from_summary(multiobj_result):
+    passes = multiobj_result.multiobj_summary()
+    joined = multiobj_result.multiobj_summary(
+        add_from_summary=["Version", "Runtime", "TimeLimit (Parameter)", "LogNumber"]
+    )
+    # The rows and columns for the passes are not affected.
+    pd.testing.assert_frame_equal(joined[passes.columns], passes)
+    assert list(joined.columns.difference(passes.columns, sort=False)) == [
+        "Version",
+        "Runtime",
+        "TimeLimit (Parameter)",
+    ]
+    assert joined["Version"].to_list() == ["12.0.1"] * 3 + ["12.0.3"] * 2
+    assert joined["Runtime"].to_list() == [0.02] * 3 + [35.66] * 2
+    assert joined["TimeLimit (Parameter)"].to_list() == [np.inf] * 3 + [1800] * 2
+
+
+def test_add_from_summary_single_name(multiobj_result):
+    pd.testing.assert_frame_equal(
+        multiobj_result.multiobj_summary(add_from_summary="Runtime"),
+        multiobj_result.multiobj_summary(add_from_summary=["Runtime"]),
+    )
+
+
+def test_add_from_summary_name_clash(multiobj_result):
+    """Values for the run get a suffix if the passes have a column of that name."""
+    passes = multiobj_result.multiobj_summary()
+    joined = multiobj_result.multiobj_summary(add_from_summary=["SolCount", "Runtime"])
+    assert joined["SolCount"].to_list() == passes["SolCount"].to_list()
+    assert joined["SolCount (Run)"].to_list() == [3, 3, 3, 8, 8]
+    assert "Runtime (Run)" not in joined.columns
+
+
+def test_add_from_summary_unknown(multiobj_result):
+    with pytest.raises(ValueError, match="RunTime"):
+        multiobj_result.multiobj_summary(add_from_summary=["RunTime", "Model"])
+
+
+def test_add_from_summary_several_runs_in_one_file(tmp_path):
+    combined = tmp_path / "combined.log"
+    combined.write_text(
+        "\n".join(
+            open(f"tests/assets/multiobjective/{name}.log").read()
+            for name in ["1201-mobj1", "1203-mobj2"]
+        )
+    )
+    joined = glt.parse(combined, warnings_action="ignore").multiobj_summary(
+        add_from_summary=["Version"]
+    )
+    assert joined["Version"].to_list() == ["12.0.1"] * 3 + ["12.0.3"] * 2
+
+
+def test_add_from_summary_no_multiobj_logs():
+    result = glt.parse("data/1202-MIPFocus0-Presolve1-TimeLimit300-k16x240-0.log")
+    assert result.multiobj_summary(add_from_summary=["Model"]).empty
