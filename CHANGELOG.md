@@ -3,7 +3,9 @@
 ## Unreleased
 ### Fixed
 - Bugfix for the categorical color option in `gurobi_logtools.plot` having no effect on most columns
+- Bugfix for the `--timelines` command line option being ignored, and for its output missing the `pretreesols` sheet
 ### Changed
+- The command line tool now only writes the timeline sheets (`norel`, `rootlp`, `nodelog`, `pretreesols`) when `--timelines` is given. Previously the first three were always written.
 ### Removed
 ### Added
 - Added support for pandas 3 (pandas 2 remains supported)
