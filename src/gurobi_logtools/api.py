@@ -158,13 +158,47 @@ class ParsedData:
         )
         return summary
 
-    def multiobj_summary(self):
-        return pd.DataFrame(
+    def multiobj_summary(
+        self, run_columns: Union[str, Iterable[str]] = ()
+    ) -> pd.DataFrame:
+        """Construct and return a dataframe with a row for each optimization pass.
+
+        Only runs of multi-objective models have optimization passes.
+
+        Args:
+            run_columns (str or iterable of str): Columns of `summary()` to add, with
+                the values for the whole run, e.g. ["Model", "Runtime"]. If the
+                optimization passes have a column with the same name, the one for the
+                run is named e.g. "Work (Run)".
+
+        Returns:
+            pd.DataFrame: A data frame with the results of each optimization pass.
+
+        """
+        keys = ["LogFilePath", "LogNumber"]
+        passes = pd.DataFrame(
             [
                 dict(summary, LogFilePath=logfile, LogNumber=lognumber)
                 for logfile, lognumber, parser in self.parsers
                 for summary in parser.get_multiobj_summary()
             ],
+        )
+        if isinstance(run_columns, str):
+            run_columns = [run_columns]
+        run_columns = [c for c in dict.fromkeys(run_columns) if c not in keys]
+        if passes.empty or not run_columns:
+            return passes
+
+        runs = self.summary()
+        unknown = [column for column in run_columns if column not in runs.columns]
+        if unknown:
+            raise ValueError(f"Columns not found in summary(): {unknown}")
+        return pd.merge(
+            left=passes,
+            right=runs[keys + run_columns],
+            how="left",
+            on=keys,
+            suffixes=("", " (Run)"),
         )
 
     def parse_single_file(self, logfile: str, warnings_action: str) -> None:
