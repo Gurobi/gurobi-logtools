@@ -349,9 +349,9 @@ def test_parse_path_with_pattern(log_tree):
 
 @pytest.mark.parametrize("pathtype", [str, Path])
 def test_parse_directory(log_tree, pathtype):
-    """Only .log files are read, at any depth."""
-    assert parsed_files(pathtype(log_tree)) == ["a.log", "b.log", "c.log"]
-    assert parsed_files(pathtype(log_tree / "sub")) == ["b.log", "c.log"]
+    """Only .log files directly inside the directory are read."""
+    assert parsed_files(pathtype(log_tree)) == ["a.log"]
+    assert parsed_files(pathtype(log_tree / "sub")) == ["b.log"]
 
 
 def test_parse_recursive_pattern(log_tree):
@@ -360,8 +360,8 @@ def test_parse_recursive_pattern(log_tree):
 
 
 def test_parse_pattern_matching_directory(log_tree):
-    """Directories matched by a pattern are treated like directories passed directly."""
-    assert parsed_files(f"{log_tree}/*") == ["a.log", "b.log", "c.log"]
+    """Directories matched by a pattern are skipped."""
+    assert parsed_files(f"{log_tree}/*") == ["a.log"]
 
 
 def test_parse_overlapping_inputs(log_tree):
@@ -382,13 +382,15 @@ def test_parse_special_characters(log_tree):
     assert parsed_files(directory / "d[2].log") == ["d[2].log"]
 
 
-def test_parse_directory_without_logs(tmp_path):
+def test_parse_directory_without_logs(log_tree):
+    """Logs in subdirectories don't count."""
+    (log_tree / "a.log").unlink()
     with pytest.raises(FileNotFoundError):
-        glt.parse(tmp_path)
+        glt.parse(log_tree)
 
 
 def test_get_dataframe_path(log_tree):
-    assert len(glt.get_dataframe(log_tree)) == 3
+    assert len(glt.get_dataframe(log_tree)) == 1
 
 
 def test_changed_params_v2():

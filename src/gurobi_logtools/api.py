@@ -15,7 +15,7 @@ import functools
 import glob
 import os
 from pathlib import Path
-from typing import Iterable, Iterator, List, Tuple, Union
+from typing import Iterable, List, Tuple, Union
 
 import pandas as pd
 
@@ -30,25 +30,20 @@ from gurobi_logtools.parsers.warnings import Warnings, WarningAction
 PathOrPattern = Union[str, "os.PathLike[str]"]
 
 
-def _find_logfiles(pattern: str) -> Iterator[str]:
-    """Yield the log files for a file name, a directory, or a glob pattern.
+def _find_logfiles(pattern: str) -> List[str]:
+    """Return the log files for a file name, a directory, or a glob pattern.
 
-    Directories, including those matched by a pattern, are searched recursively
-    for .log files.
+    A directory gives the .log files directly inside it. Subdirectories are not
+    searched, and directories matched by a pattern are skipped.
     """
-    # An existing path is not a pattern, even if it contains special characters.
-    if os.path.exists(pattern):
+    if os.path.isdir(pattern):
+        paths = glob.glob(os.path.join(glob.escape(pattern), "*.log"))
+    elif os.path.exists(pattern):
+        # An existing file is not a pattern, even if it contains special characters.
         paths = [pattern]
     else:
         paths = glob.glob(pattern, recursive=True)
-    for path in paths:
-        if os.path.isdir(path):
-            logs = glob.glob(
-                os.path.join(glob.escape(path), "**", "*.log"), recursive=True
-            )
-            yield from (log for log in logs if not os.path.isdir(log))
-        else:
-            yield path
+    return [path for path in paths if not os.path.isdir(path)]
 
 
 class ParsedData:
@@ -255,9 +250,9 @@ def parse(
 
     Args:
         patterns (str or path-like): the log files to parse, given as a file, a
-            directory, a glob pattern, or a list of these. Directories are searched
-            recursively for .log files. In a pattern, ** matches any number of nested
-            directories.
+            directory, a glob pattern, or a list of these. A directory gives the
+            .log files directly inside it, not those in subdirectories. In a pattern,
+            ** matches any number of nested directories.
 
         warnings_action : {"ignore", "warn", "raise"}
             Determines the action to take if certain warnings are found in the log.  The "warn" and "raise""

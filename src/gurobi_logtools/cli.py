@@ -15,7 +15,7 @@ def cli(glt_parse, argparse_kwargs):
     parser.add_argument("outfile", help="Output file name (.xlsx)", metavar="XLSXFILE")
     parser.add_argument(
         "logfiles",
-        help="Gurobi log files, or directories to search recursively for .log files",
+        help="Gurobi log files, or directories containing .log files",
         nargs="+",
         metavar="LOGFILE",
     )
