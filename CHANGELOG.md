@@ -6,11 +6,11 @@
 - Bugfix for the `--timelines` command line option being ignored, and for its output missing the `pretreesols` sheet (#GH150)
 ### Changed
 - The command line tool now only writes the timeline sheets (`norel`, `rootlp`, `nodelog`, `pretreesols`) when `--timelines` is given. Previously the first three were always written.
-- In glob patterns passed to `gurobi_logtools.parse`, `**` now matches any number of nested directories. Previously it only matched one level.
+- In glob patterns passed to `gurobi_logtools.parse`, `**` now matches any number of nested directories. Previously it only matched one level. (#GH152)
 ### Removed
 ### Added
-- `gurobi_logtools.parse` and the command line tool now accept directories, and read the `.log` files directly inside them
-- `gurobi_logtools.parse` now accepts `pathlib.Path` objects
+- `gurobi_logtools.parse` and the command line tool now accept directories, and read the `.log` files directly inside them (#GH152)
+- `gurobi_logtools.parse` now accepts `pathlib.Path` objects (#GH152)
 - Added support for pandas 3 (pandas 2 remains supported)
 - Added support for Python 3.15
 
