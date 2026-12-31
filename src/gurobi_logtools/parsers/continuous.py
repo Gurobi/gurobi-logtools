@@ -1,6 +1,7 @@
 import re
 from typing import Any, Dict, Union
 
+from gurobi_logtools.constants import StrEnum
 from gurobi_logtools.parsers.barrier import BarrierParser
 from gurobi_logtools.parsers.crossover import CrossoverParser
 from gurobi_logtools.parsers.nlbarrier import NonLinearBarrierParser
@@ -8,6 +9,17 @@ from gurobi_logtools.parsers.pdhg import PdhgParser
 from gurobi_logtools.parsers.pretree_solutions import PreTreeSolutionParser
 from gurobi_logtools.parsers.simplex import SimplexParser
 from gurobi_logtools.parsers.util import ParseResult, Parser, typeconvert_groupdict
+
+
+class Phase(StrEnum):
+    """The part of the log that the continuous parser is in."""
+
+    RELAXATION = "relaxation"
+    BARRIER = "barrier"
+    NLBARRIER = "nlbarrier"
+    PDHG = "pdhg"
+    CROSSOVER = "crossover"
+    SIMPLEX = "simplex"
 
 
 class OrderingParser(Parser):
@@ -62,7 +74,7 @@ class ContinuousParser(Parser):
 
         self._summary: Dict[str, Any] = {}
 
-        self._current_pattern: Union[str, None] = None
+        self._current_phase: Union[Phase, None] = None
         self._next_phase_started = False
 
         self._pretree_solution_parser = pretree_solution_parser
@@ -88,7 +100,7 @@ class ContinuousParser(Parser):
 
         mip_relaxation_match = ContinuousParser.mip_relaxation_pattern.match(line)
         if mip_relaxation_match:
-            self._current_pattern = "relaxation"
+            self._current_phase = Phase.RELAXATION
             parse_result = typeconvert_groupdict(mip_relaxation_match)
             self._summary.update(parse_result)
             return ParseResult(parse_result)
@@ -104,23 +116,23 @@ class ContinuousParser(Parser):
                         self._summary.update({key: value})
                 return ParseResult(parse_result)
 
-        if self._current_pattern is None:
+        if self._current_phase is None:
             if parse_result := self._barrier_parser.parse(line):
-                self._current_pattern = "barrier"
+                self._current_phase = Phase.BARRIER
                 return parse_result
             if parse_result := self._nonlinear_barrier_parser.parse(line):
-                self._current_pattern = "nlbarrier"
+                self._current_phase = Phase.NLBARRIER
                 return parse_result
             if parse_result := self._pdhg_parser.parse(line):
-                self._current_pattern = "pdhg"
+                self._current_phase = Phase.PDHG
                 return parse_result
             if parse_result := self._simplex_parser.parse(line):
-                self._current_pattern = "simplex"
+                self._current_phase = Phase.SIMPLEX
                 return parse_result
 
             return ParseResult(matched=False)
 
-        if self._current_pattern == "barrier":
+        if self._current_phase == Phase.BARRIER:
             parse_result = self._barrier_parser.parse(line)
             if parse_result:
                 return parse_result
@@ -130,28 +142,28 @@ class ContinuousParser(Parser):
             if ContinuousParser.barrier_interruption_pattern.match(
                 line
             ) or self._simplex_parser.parse(line):
-                self._start_next_phase("simplex")
+                self._start_next_phase(Phase.SIMPLEX)
                 return ParseResult({"Init": "simplex"})
             if self._crossover_parser.parse(line):
-                self._start_next_phase("crossover")
+                self._start_next_phase(Phase.CROSSOVER)
 
-        if self._current_pattern == "nlbarrier":
+        if self._current_phase == Phase.NLBARRIER:
             parse_result = self._nonlinear_barrier_parser.parse(line)
             if parse_result:
                 return parse_result
             if self._crossover_parser.parse(line):
-                self._start_next_phase("crossover")
+                self._start_next_phase(Phase.CROSSOVER)
 
-        if self._current_pattern == "pdhg":
+        if self._current_phase == Phase.PDHG:
             parse_result = self._pdhg_parser.parse(line)
             # For now PDHG does not run concurrently with other methods so
             # no interruptions have to be dealt with
             if parse_result:
                 return parse_result
             if self._crossover_parser.parse(line):
-                self._start_next_phase("crossover")
+                self._start_next_phase(Phase.CROSSOVER)
 
-        if self._current_pattern == "crossover":
+        if self._current_phase == Phase.CROSSOVER:
             parse_result = self._crossover_parser.parse(line)
             if parse_result:
                 return parse_result
@@ -161,22 +173,22 @@ class ContinuousParser(Parser):
             if ContinuousParser.barrier_interruption_pattern.match(
                 line
             ) or self._simplex_parser.parse(line):
-                self._current_pattern = "simplex"
+                self._current_phase = Phase.SIMPLEX
                 return ParseResult({"Init": "simplex"})
 
-        if self._current_pattern == "simplex":
+        if self._current_phase == Phase.SIMPLEX:
             parse_result = self._simplex_parser.parse(line)
             return parse_result
 
         return ParseResult(matched=False)
 
-    def _start_next_phase(self, pattern: str) -> None:
+    def _start_next_phase(self, phase: Phase) -> None:
         """Switch from barrier or PDHG to crossover or simplex.
 
         The barrier or PDHG status is then no longer final. The status is printed
         again at the end of the solve.
         """
-        self._current_pattern = pattern
+        self._current_phase = phase
         self._next_phase_started = True
         self._summary.pop("Status", None)
 
