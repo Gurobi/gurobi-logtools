@@ -15,7 +15,7 @@
 ### Added
 - `gurobi_logtools.parse` and the command line tool now accept directories, and read the `.log` files directly inside them (#GH152)
 - `gurobi_logtools.parse` now accepts `pathlib.Path` objects (#GH152)
-- `multiobj_summary()` has a new `run_columns` argument to add columns of `summary()`, such as `Model` or `Runtime`, to the results of each optimization pass (#GH162)
+- `multiobj_summary()` has a new `add_from_summary` argument to add columns of `summary()`, such as `Model` or `Runtime`, to the results of each optimization pass (#GH162)
 - Added support for pandas 3 (pandas 2 remains supported)
 - Added support for Python 3.15
 
