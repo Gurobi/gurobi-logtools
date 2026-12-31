@@ -5,6 +5,7 @@
 - Bugfix for the categorical color option in `gurobi_logtools.plot` having no effect on most columns
 - Bugfix for the `--timelines` command line option being ignored, and for its output missing the `pretreesols` sheet (#GH150)
 - The `Log` column is now always present, and `Model` falls back to the model name, for logs that do not name a model file. This includes models built in gurobipy, Compute Server jobs and tuning workers. (#GH154)
+- Logs that stop during crossover no longer report the `Status` and `Runtime` of the barrier or PDHG solve as the final result. `BarrierRuntime` and `PDHGRuntime` are still available. (#GH158)
 ### Changed
 - The command line tool now only writes the timeline sheets (`norel`, `rootlp`, `nodelog`, `pretreesols`) when `--timelines` is given. Previously the first three were always written.
 - In glob patterns passed to `gurobi_logtools.parse`, `**` now matches any number of nested directories. Previously it only matched one level. (#GH152)

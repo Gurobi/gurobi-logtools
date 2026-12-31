@@ -1,5 +1,7 @@
 from datetime import datetime
 
+import pytest
+
 from gurobi_logtools.parsers.single_log import SingleLogParser
 from gurobi_logtools.parsers.util import parse_lines
 
@@ -78,6 +80,109 @@ def test_incomplete_continuous_model_solved_as_mip_has_no_final_status():
     assert summary["ModelType"] == "QCP"
     assert "Status" not in summary
     assert "Runtime" not in summary
+
+
+def _lp_barrier_lines_until(start):
+    """Return the lines of lp_barrier.log before the first one with this start."""
+    with open("tests/assets/lp_barrier.log") as infile:
+        lines = infile.read().splitlines()
+    return lines[: next(i for i, line in enumerate(lines) if line.startswith(start))]
+
+
+@pytest.mark.parametrize(
+    "cut_before",
+    [
+        "   57249 DPushes",  # just after the crossover log starts
+        "  Push phase complete",
+        "Extra simplex iterations",
+        "Solved in",
+    ],
+)
+def test_incomplete_crossover_has_no_final_status(cut_before):
+    """The barrier result is not final if crossover has started."""
+    parser = SingleLogParser()
+    parse_lines(parser, _lp_barrier_lines_until(cut_before))
+    for _ in range(2):  # repeated calls give the same result
+        summary = parser.get_summary()
+        assert "Status" not in summary
+        assert "Runtime" not in summary
+        assert summary["BarrierRuntime"] == 4.83
+        assert summary["BarIterCount"] == 17
+
+
+def test_barrier_without_crossover_is_final():
+    parser = SingleLogParser()
+    parse_lines(parser, _lp_barrier_lines_until("Crossover log"))
+    summary = parser.get_summary()
+    assert summary["Status"] == "OPTIMAL"
+    assert summary["Runtime"] == 4.83
+
+
+def test_crossover_stopped_by_time_limit():
+    parser = SingleLogParser()
+    parse_lines(
+        parser,
+        [
+            *_lp_barrier_lines_until("  Push phase complete"),
+            "Stopped in 1234 iterations and 9.00 seconds (12.00 work units)",
+            "Time limit reached",
+        ],
+    )
+    summary = parser.get_summary()
+    assert summary["Status"] == "TIME_LIMIT"
+    assert summary["Runtime"] == 9.0
+
+
+BARRIER_LINES = [
+    "Iter       Primal          Dual         Primal    Dual     Compl     Time",
+    "Barrier solved model in 17 iterations and 4.83 seconds (6.45 work units)",
+]
+PDHG_LINES = [
+    "Start PDHG using 1 threads",
+    "PDHG solved model in 17 iterations and 4.83 seconds (6.45 work units)",
+]
+
+
+@pytest.mark.parametrize(
+    "first_phase, next_phase",
+    [
+        (BARRIER_LINES, "Crossover log..."),
+        (BARRIER_LINES, "Crossover time: 1.23 seconds (1.78 work units)"),
+        (
+            BARRIER_LINES,
+            "Iteration    Objective       Primal Inf.    Dual Inf.      Time",
+        ),
+        (PDHG_LINES, "Crossover log..."),
+        (PDHG_LINES, "Crossover time: 1.23 seconds (1.78 work units)"),
+    ],
+)
+def test_result_before_next_phase_is_not_final(first_phase, next_phase):
+    solved = [
+        "Gurobi Optimizer version 13.0.0 build v13.0.0rc1",
+        "Optimize a model with 1 rows, 3 columns and 3 nonzeros",
+        *first_phase,
+        "Optimal objective 1.00000000e+00",
+    ]
+
+    parser = SingleLogParser()
+    parse_lines(parser, solved)
+    assert parser.get_summary()["Status"] == "OPTIMAL"
+    assert parser.get_summary()["Runtime"] == 4.83
+
+    parser = SingleLogParser()
+    parse_lines(parser, [*solved, next_phase])
+    assert "Status" not in parser.get_summary()
+    assert "Runtime" not in parser.get_summary()
+
+    parse_lines(
+        parser,
+        [
+            "Solved in 5 iterations and 9.18 seconds (13.22 work units)",
+            "Optimal objective 2.00000000e+00",
+        ],
+    )
+    assert parser.get_summary()["Status"] == "OPTIMAL"
+    assert parser.get_summary()["Runtime"] == 9.18
 
 
 def test_lp_barrier():
