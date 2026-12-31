@@ -1,5 +1,6 @@
 import glob
 import os
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -309,6 +310,85 @@ def test_rewrite_filenames():
 def test_no_logfile_error():
     with pytest.raises(FileNotFoundError):
         glt.parse("/file/with/a/tyop")
+
+
+@pytest.fixture
+def log_tree(tmp_path):
+    """A directory tree with logs at three depths, and a file that isn't a log."""
+    source = Path("data/1202-TimeLimit300-k16x240-0.log")
+    logs = [
+        tmp_path / "a.log",
+        tmp_path / "sub" / "b.log",
+        tmp_path / "sub" / "deep" / "c.log",
+    ]
+    for log in logs:
+        log.parent.mkdir(exist_ok=True)
+        shutil.copy(source, log)
+    (tmp_path / "sub" / "notes.txt").write_text("not a log")
+    return tmp_path
+
+
+def parsed_files(patterns):
+    """Parse, and return the names of the parsed files."""
+    logfiles = glt.parse(patterns).summary()["LogFilePath"]
+    assert logfiles.apply(lambda path: isinstance(path, str)).all()
+    return [Path(path).name for path in logfiles]
+
+
+def test_parse_path(log_tree):
+    assert parsed_files(log_tree / "a.log") == ["a.log"]
+    assert parsed_files([log_tree / "a.log", str(log_tree / "sub" / "b.log")]) == [
+        "a.log",
+        "b.log",
+    ]
+
+
+def test_parse_path_with_pattern(log_tree):
+    assert parsed_files(log_tree / "*.log") == ["a.log"]
+
+
+@pytest.mark.parametrize("pathtype", [str, Path])
+def test_parse_directory(log_tree, pathtype):
+    """Only .log files are read, at any depth."""
+    assert parsed_files(pathtype(log_tree)) == ["a.log", "b.log", "c.log"]
+    assert parsed_files(pathtype(log_tree / "sub")) == ["b.log", "c.log"]
+
+
+def test_parse_recursive_pattern(log_tree):
+    assert parsed_files(f"{log_tree}/**/*.log") == ["a.log", "b.log", "c.log"]
+    assert parsed_files(f"{log_tree}/**/c.log") == ["c.log"]
+
+
+def test_parse_pattern_matching_directory(log_tree):
+    """Directories matched by a pattern are treated like directories passed directly."""
+    assert parsed_files(f"{log_tree}/*") == ["a.log", "b.log", "c.log"]
+
+
+def test_parse_overlapping_inputs(log_tree):
+    """Each file is only parsed once."""
+    assert parsed_files([log_tree, log_tree / "a.log", f"{log_tree}/**/*.log"]) == [
+        "a.log",
+        "b.log",
+        "c.log",
+    ]
+
+
+def test_parse_special_characters(log_tree):
+    """Existing paths are used as they are, even if they look like patterns."""
+    directory = log_tree / "run[1]"
+    directory.mkdir()
+    shutil.copy(log_tree / "a.log", directory / "d[2].log")
+    assert parsed_files(directory) == ["d[2].log"]
+    assert parsed_files(directory / "d[2].log") == ["d[2].log"]
+
+
+def test_parse_directory_without_logs(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        glt.parse(tmp_path)
+
+
+def test_get_dataframe_path(log_tree):
+    assert len(glt.get_dataframe(log_tree)) == 3
 
 
 def test_changed_params_v2():
